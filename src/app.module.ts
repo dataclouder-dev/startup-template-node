@@ -1,13 +1,14 @@
-import { forwardRef, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 
 import { AgentCardsModule, ConversationRuleModule } from '@dataclouder/nest-agent-cards';
 import { NestAuthModule } from '@dataclouder/nest-auth';
 import { NestAnalyticsModule } from '@dataclouder/nest-analytics';
 import { NestPaymentsModule } from '@dataclouder/nest-payments';
-// import { NotionModule } from '@dataclouder/notion';
+import { KnowledgeSystemModule } from '@dataclouder/nest-knowledge';
 import { LessonsModule } from '@dataclouder/nest-lessons';
 import { NestCoreModule } from '@dataclouder/nest-core';
+import { RoleplayModule, RoleplayQuotaService } from '@dataclouder/nest-roleplay';
 
 import { AppController } from './app.controller';
 import envVariables from './config/environment';
@@ -21,9 +22,9 @@ import { InitModule } from './init/init.module';
 import { DeckCommanderModule } from './deck-commander/deck-commander.module';
 import { DCMongoDBModule } from '@dataclouder/nest-mongo';
 import { EventEmitterModule } from '@nestjs/event-emitter';
-import { NestConversationsModule } from '@dataclouder/nest-conversations';
 import { NestStorageModule } from '@dataclouder/nest-storage';
 import { templatePaymentsOptions } from './payments/payments.config';
+import { templateRoleplayOptions } from './roleplay/roleplay.config';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { templatePaymentsOptions } from './payments/payments.config';
     NestCoreModule,
     TestModule,
     AgentCardsModule,
+    KnowledgeSystemModule,
     LessonsModule,
     NestAuthModule.forRoot({
       firebase: false,
@@ -60,7 +62,10 @@ import { templatePaymentsOptions } from './payments/payments.config';
     InitModule,
     DeckCommanderModule,
     ConversationRuleModule,
-    NestConversationsModule,
+    RoleplayModule.forRootAsync({
+      inject: [RoleplayQuotaService],
+      useFactory: templateRoleplayOptions,
+    }),
     NestStorageModule,
     NestAiServicesSdkModule.forRoot({
       apiBaseUrl: process.env.AI_SERVICES_HOST || 'https://api.dataclouder.com',
