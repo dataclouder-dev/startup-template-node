@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 
-import { AgentCardsModule, ConversationRuleModule } from '@dataclouder/nest-agent-cards';
+import { AgentCardsModule, ConversationRuleModule, SceneCardModule } from '@dataclouder/nest-agent-cards';
+import { SceneCardService } from '@dataclouder/nest-agent-cards/scene-card/services/scene-card.service';
 import { NestAuthModule } from '@dataclouder/nest-auth';
 import { NestAnalyticsModule } from '@dataclouder/nest-analytics';
 import { NestPaymentsModule } from '@dataclouder/nest-payments';
@@ -36,6 +37,7 @@ import { templateRoleplayOptions } from './roleplay/roleplay.config';
     NestCoreModule,
     TestModule,
     AgentCardsModule,
+    SceneCardModule,
     KnowledgeSystemModule,
     LessonsModule,
     NestAuthModule.forRoot({
@@ -63,7 +65,8 @@ import { templateRoleplayOptions } from './roleplay/roleplay.config';
     DeckCommanderModule,
     ConversationRuleModule,
     RoleplayModule.forRootAsync({
-      inject: [RoleplayQuotaService],
+      imports: [SceneCardModule],
+      inject: [RoleplayQuotaService, SceneCardService],
       useFactory: templateRoleplayOptions,
     }),
     NestStorageModule,
