@@ -139,7 +139,7 @@ docker run -p 8080:8080 --env-file ./.env dc-template-node
 `docker-compose.dokploy.yml` runs the API and its own MongoDB. Neither publishes a port: the [Angular repository](https://github.com/dataclouder-dev/startup-template-angular) serves the app and forwards `/api/` and `/storage/` to the API.
 
 1. On the server, run `sudo bash scripts/dokploy-setup.sh` once. It creates the network, the volumes and new random secrets.
-2. In Dokploy, create a Compose service from this repository, with submodules enabled, the file above and this command:
+2. In Dokploy, create a Compose service from this repository, with submodules enabled, the file above and this command, with the *App name* Dokploy gives the service in place of `startup-template`:
 
    ```bash
    compose -p startup-template -f docker-compose.dokploy.yml build api-check && docker compose -p startup-template -f docker-compose.dokploy.yml up -d --wait mongo && docker compose -p startup-template -f docker-compose.dokploy.yml run --rm --no-deps api-check && docker compose -p startup-template -f docker-compose.dokploy.yml up -d --no-build api

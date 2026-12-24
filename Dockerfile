@@ -1,5 +1,5 @@
-# Stage 1: Build the application
-FROM node:24-alpine AS builder
+# Stage 1: pnpm and the lockfile
+FROM node:24-alpine AS base
 WORKDIR /app
 
 ENV PNPM_HOME=/pnpm
@@ -7,22 +7,20 @@ ENV PATH=$PNPM_HOME:$PATH
 ENV PNPM_CONFIG_STRICT_DEP_BUILDS=false
 ENV PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false
 
-RUN corepack enable && corepack prepare pnpm@10.15.0 --activate
-
-# Copy package files and install dependencies
+RUN corepack enable && corepack prepare pnpm@10.15.0 --activate && pnpm config set store-dir /pnpm/store
 COPY package.json pnpm-lock.yaml ./
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm config set store-dir /pnpm/store && \
-    pnpm install --frozen-lockfile
 
-# Copy the rest of the application source code (including libs/nest-dataclouder submodule)
+# Stage 2: Production dependencies only
+FROM base AS dependencies
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --prod --frozen-lockfile
+
+# Stage 3: Build the application (including the libs/nest-dataclouder submodule)
+FROM base AS builder
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile
 COPY . .
-
-# Build, then drop development dependencies to keep the image small
 RUN pnpm run build
-RUN pnpm prune --prod
 
-# Stage 2: Production image
+# Stage 4: Production image
 FROM node:24-alpine AS production
 ARG VERSION
 ARG GIT_HASH
@@ -33,7 +31,7 @@ LABEL git_hash=$GIT_HASH
 ENV NODE_ENV=production
 WORKDIR /app
 
-COPY --from=builder /app/node_modules ./node_modules
+COPY --from=dependencies /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/public ./public
 
