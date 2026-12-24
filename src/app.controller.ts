@@ -18,7 +18,7 @@ export class AppController {
     <h1>Bievenido / Welcome  Dataclouder's Template </h1>
     <ul>
       <li><a href="/public/index.html"> Main Page </a></li>
-      <li><a href="/docs"> Swagger Documentation </a></li>
+      <li><a href="/docs"> Swagger Documentation </a> (development only)</li>
     </ul>
     `;
   }

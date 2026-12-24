@@ -5,6 +5,8 @@
     "test",
     "dist",
     "**/*spec.ts",
-    "libs/nest-dataclouder/nest-agentic-chat"
+    "libs/nest-dataclouder/nest-agentic-chat",
+    "libs/nest-dataclouder/nest-mcp",
+    "libs/nest-dataclouder/*/src/scripts"
   ]
 }

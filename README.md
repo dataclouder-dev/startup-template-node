@@ -134,6 +134,34 @@ docker build -t dc-template-node .
 docker run -p 8080:8080 --env-file ./.env dc-template-node
 ```
 
+### Dokploy
+
+`docker-compose.dokploy.yml` runs the API and its own MongoDB. Neither publishes a port: the [Angular repository](https://github.com/dataclouder-dev/startup-template-angular) serves the app and forwards `/api/` and `/storage/` to the API.
+
+1. On the server, run `sudo bash scripts/dokploy-setup.sh` once. It creates the network, the volumes and new random secrets.
+2. In Dokploy, create a Compose service from this repository, with submodules enabled, the file above and this command:
+
+   ```bash
+   compose -p startup-template -f docker-compose.dokploy.yml build api-check && docker compose -p startup-template -f docker-compose.dokploy.yml up -d --wait mongo && docker compose -p startup-template -f docker-compose.dokploy.yml run --rm --no-deps api-check && docker compose -p startup-template -f docker-compose.dokploy.yml up -d --no-build api
+   ```
+
+   A version that does not start never replaces the running one.
+
+3. Set `WEB_URL` (the public address of the app) and `APP_NAME` in Dokploy. Provider keys go in `providers.env`, inside the volume `startup-template-api-secrets`.
+
+| Variable | Without it |
+|---|---|
+| `RESEND_API_KEY`, `AUTH_FROM_EMAIL` | nobody can sign in by email: requesting a code answers 503 |
+| `GOOGLE_CLIENT_ID` | no Google sign-in |
+| `STRIPE_*` | payments stay off |
+| `CORS_ORIGINS` | in production, only the app's own domain can call the API |
+
+The first administrator is set in the database: add `admin` to `claims.roles` of the user.
+
+### Who can call what
+
+`src/common/access.guard.ts` closes every route by default. Without a session only `PUBLIC_ROUTES` answer; ordinary users read the catalog but only administrators change it; and users change only their own profile fields (`src/user/user-self-operation.ts`). A new public route has to be added to that list.
+
 ### Docker Compose
 
 For a quick setup using the pre-built image from GHCR:

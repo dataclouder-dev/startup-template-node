@@ -7,8 +7,10 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ConsoleLogger } from '@nestjs/common';
 import multipart from '@fastify/multipart'; // Import the multipart plugin
 import { join } from 'path';
+import { assertProductionSecrets, isSwaggerEnabled, resolveCorsOrigin } from './common/http-surface';
 
 async function bootstrap() {
+  assertProductionSecrets();
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {
     rawBody: true,
     logger: new ConsoleLogger({ json: false, colors: true }),
@@ -26,26 +28,23 @@ async function bootstrap() {
   });
   app.useGlobalFilters(new AllExceptionsHandler());
 
-  const corsOrigins = (process.env.CORS_ORIGINS || '')
-    .split(',')
-    .map(s => s.trim())
-    .filter(Boolean);
-
   app.enableCors({
-    origin: corsOrigins.length > 0 ? corsOrigins : true,
+    origin: resolveCorsOrigin(),
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     credentials: true,
   });
 
-  const config = new DocumentBuilder()
-    .setTitle('scaffolddataclouder APIs')
-    .setDescription('Documentación de las APIs de scaffolddataclouder')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
+  if (isSwaggerEnabled()) {
+    const config = new DocumentBuilder()
+      .setTitle('scaffolddataclouder APIs')
+      .setDescription('Documentación de las APIs de scaffolddataclouder')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
 
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('docs', app, document);
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('docs', app, document);
+  }
 
   const port = Number(process.env.PORT) || 7991;
   await app.listen(port, '0.0.0.0');

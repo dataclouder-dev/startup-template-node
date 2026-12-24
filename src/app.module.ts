@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 
 import { AgentCardsModule, ConversationRuleModule, SceneCardModule } from '@dataclouder/nest-agent-cards';
@@ -13,14 +14,13 @@ import { RoleplayModule, RoleplayQuotaService } from '@dataclouder/nest-roleplay
 
 import { AppController } from './app.controller';
 import envVariables from './config/environment';
+import { AccessGuard, ENTITY_FIREWALL } from './common/access.guard';
 import { UserModule } from './user/user.module';
-import { TestModule } from './test/test.module';
 
 import { GenericModule } from './generic/generic.module';
 import { NestAiServicesSdkModule } from '@dataclouder/nest-ai-services-sdk';
 import { NestUsersModule } from '@dataclouder/nest-users';
 import { InitModule } from './init/init.module';
-import { DeckCommanderModule } from './deck-commander/deck-commander.module';
 import { DCMongoDBModule } from '@dataclouder/nest-mongo';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { NestStorageModule } from '@dataclouder/nest-storage';
@@ -30,12 +30,11 @@ import { templateRoleplayOptions } from './roleplay/roleplay.config';
 @Module({
   imports: [
     ConfigModule.forRoot({ load: [envVariables], isGlobal: true }),
-    DCMongoDBModule.forRoot(),
+    DCMongoDBModule.forRoot({ options: () => ENTITY_FIREWALL }),
     GenericModule,
     EventEmitterModule.forRoot(),
     UserModule,
     NestCoreModule,
-    TestModule,
     AgentCardsModule,
     SceneCardModule,
     KnowledgeSystemModule,
@@ -62,7 +61,6 @@ import { templateRoleplayOptions } from './roleplay/roleplay.config';
     }),
     NestPaymentsModule.forRoot(templatePaymentsOptions),
     InitModule,
-    DeckCommanderModule,
     ConversationRuleModule,
     RoleplayModule.forRootAsync({
       imports: [SceneCardModule],
@@ -76,5 +74,6 @@ import { templateRoleplayOptions } from './roleplay/roleplay.config';
     }),
   ],
   controllers: [AppController],
+  providers: [{ provide: APP_GUARD, useClass: AccessGuard }],
 })
 export class AppModule {}

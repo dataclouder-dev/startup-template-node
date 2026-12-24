@@ -1,0 +1,99 @@
+# API and database, deployed by Dokploy on each push to main. No published ports: the web container
+# reaches the API over the "startup-template" network and is the only one behind a domain.
+# Run scripts/dokploy-setup.sh once on the server first; it creates the network, volumes and secrets.
+# Dokploy command: build api-check, start mongo, run api-check, then "up -d --no-build api".
+services:
+  mongo:
+    image: mongo:8.3
+    command: [--auth, --wiredTigerCacheSizeGB, '0.25']
+    networks: [db]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID, DAC_OVERRIDE]
+    security_opt: ['no-new-privileges']
+    mem_limit: 768m
+    pids_limit: 512
+    restart: unless-stopped
+    logging: &logging
+      driver: json-file
+      options: { max-size: 10m, max-file: '3' }
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD_FILE: /docker-entrypoint-initdb.d/root-password
+    volumes:
+      - db:/data/db
+      - mongo-secrets:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: [CMD, mongosh, --quiet, --eval, 'quit(db.hello().isWritablePrimary ? 0 : 1)']
+      interval: 10s
+      timeout: 8s
+      start_period: 40s
+      retries: 5
+
+  api:
+    image: startup-template-node:dokploy
+    pull_policy: never
+    depends_on:
+      mongo: { condition: service_healthy }
+    networks:
+      db: {}
+      egress: {}
+      edge: { aliases: [startup-template-api] }
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges']
+    mem_limit: 768m
+    cpus: 1
+    pids_limit: 256
+    restart: unless-stopped
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777
+    logging: *logging
+    volumes:
+      - api-secrets:/secrets:ro
+    environment:
+      PORT: '7991'
+      APP_ID: startup-template
+      APP_NAME: ${APP_NAME:-Startup Template}
+      WEB_URL: ${WEB_URL:-}
+      API_PUBLIC_URL: ${WEB_URL:-}
+      CORS_ORIGINS: ${WEB_URL:-}
+    # providers.env holds the optional third-party keys: RESEND_API_KEY, AUTH_FROM_EMAIL, STRIPE_*, AI_SERVICES_*
+    entrypoint: [node, --env-file=/secrets/api.env, --env-file-if-exists=/secrets/providers.env, dist/main.js]
+    healthcheck:
+      # A guarded route must answer 401: that proves both that the API is up and that it is closed.
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:7991/api/users/token',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.status===401?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 8s
+      start_period: 40s
+      retries: 3
+
+  # Boots the new version beside the running one. If it does not answer, the running API is not replaced.
+  api-check:
+    extends: { service: api }
+    profiles: [check]
+    build: { context: ., target: production }
+    networks: !override
+      db: {}
+    restart: 'no'
+    healthcheck: { disable: true }
+    entrypoint:
+      - node
+      - -e
+      - |
+        const ask = () => fetch('http://127.0.0.1:7991/api/users/token', { signal: AbortSignal.timeout(1500) }).then((r) => r.status, () => 0);
+        const api = require('node:child_process').spawn(process.execPath,
+          ['--env-file=/secrets/api.env', '--env-file-if-exists=/secrets/providers.env', 'dist/main.js'], { stdio: 'inherit' });
+        const finish = (code, text) => { console.log(text); api.removeAllListeners(); api.kill('SIGKILL'); process.exit(code); };
+        api.on('exit', () => finish(1, 'The new version stopped while starting'));
+        setInterval(async () => { if (await ask() === 401) finish(0, 'The new version answers'); }, 1000);
+        setTimeout(() => finish(1, 'The new version did not answer in 60 seconds'), 60000);
+
+networks:
+  db: { internal: true }
+  egress: {}
+  edge: { external: true, name: startup-template }
+
+volumes:
+  db: { external: true, name: startup-template-db }
+  mongo-secrets: { external: true, name: startup-template-mongo-secrets }
+  api-secrets: { external: true, name: startup-template-api-secrets }
