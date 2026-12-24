@@ -50,8 +50,10 @@ services:
     logging: *logging
     volumes:
       - api-secrets:/secrets:ro
+      - uploads:/uploads
     environment:
       PORT: '7991'
+      LOCAL_STORAGE_PATH: /uploads
       APP_ID: startup-template
       APP_NAME: ${APP_NAME:-Startup Template}
       WEB_URL: ${WEB_URL:-}
@@ -97,3 +99,4 @@ volumes:
   db: { external: true, name: startup-template-db }
   mongo-secrets: { external: true, name: startup-template-mongo-secrets }
   api-secrets: { external: true, name: startup-template-api-secrets }
+  uploads: { external: true, name: startup-template-uploads }

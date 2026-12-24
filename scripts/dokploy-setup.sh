@@ -7,6 +7,8 @@ docker network inspect "$app" >/dev/null 2>&1 || docker network create --driver 
 docker volume create "$app-db" >/dev/null
 docker volume create "$app-mongo-secrets" >/dev/null
 docker volume create "$app-api-secrets" >/dev/null
+docker volume create "$app-uploads" >/dev/null
+chown 1000:1000 "$(docker volume inspect -f '{{.Mountpoint}}' "$app-uploads")"
 mongo=$(docker volume inspect -f '{{.Mountpoint}}' "$app-mongo-secrets")
 api=$(docker volume inspect -f '{{.Mountpoint}}' "$app-api-secrets")
 if [[ -s $api/api.env ]]; then echo 'Secrets already exist'; exit 0; fi
